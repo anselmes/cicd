@@ -5,6 +5,7 @@
 rules:
   unpinned-uses:
     ignore:
+      - attest.yml
       - bot.yml
       - build.yml
       - chart.yml
@@ -15,4 +16,5 @@ rules:
       - plugin.yml
       - review.yml
       - scorecard.yml
+      - test.yml
       - trivy.yml

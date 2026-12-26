@@ -39,6 +39,8 @@ repository.
 | `build.yml`     | Go/Rust/Swift binary build, with macOS codesign/notarize support      | `workflow_call`                                                           |
 | `package.yml`   | Python wheel build                                                    | `workflow_call`                                                           |
 | `plugin.yml`    | Claude plugin bundle build                                            | `workflow_call`                                                           |
+| `test.yml`      | Python tests, with a configurable test command                        | `workflow_call`                                                           |
+| `attest.yml`    | Build provenance attestation for the run's artifacts                  | `workflow_call`                                                           |
 
 ### 🔧 Development Environment
 
