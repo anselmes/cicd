@@ -1,0 +1,101 @@
+# This workflow is managed by gh actions-lock.
+
+name: Test
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        description: Language to test (python)
+        required: true
+      context:
+        type: string
+        description: Directory containing the project (default is current directory)
+        required: false
+        default: .
+      runner:
+        type: string
+        description: Runner to test on
+        required: false
+        default: ubuntu-latest
+      test-command:
+        type: string
+        description: Command that runs the tests, in the context directory
+        required: false
+        default: uv run python -m unittest
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ inputs.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: |
+            api.github.com:443
+            codeload.github.com:443
+            files.pythonhosted.org:443
+            github.com:443
+            objects.githubusercontent.com:443
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            releases.astral.sh:443
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate target
+        if: inputs.target != 'python'
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          echo "::error::Unsupported target '${TARGET}' (expected python)" >&2
+          exit 1
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: inputs.target == 'python'
+        with:
+          # The allow-list above does not reach the cache service.
+          enable-cache: false
+          working-directory: ${{ inputs.context }}
+      - name: Check tag matches project version
+        if: inputs.target == 'python' && github.ref_type == 'tag'
+        shell: bash
+        working-directory: ${{ inputs.context }}
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -u
+          version="v$(uv version --short)"
+          if [[ "${TAG_NAME}" != "${version}" ]]; then
+            echo "::error::Tag ${TAG_NAME} does not match pyproject.toml (${version})" >&2
+            exit 1
+          fi
+      - name: Sync Python environment
+        if: inputs.target == 'python'
+        shell: bash
+        working-directory: ${{ inputs.context }}
+        run: uv sync --locked
+      - name: Test code
+        if: inputs.target == 'python'
+        shell: bash
+        working-directory: ${{ inputs.context }}
+        env:
+          TEST_COMMAND: ${{ inputs['test-command'] }}
+        # A blank command would pass without testing anything.
+        run: |
+          if [[ ! "${TEST_COMMAND}" =~ [^[:space:]] ]]; then
+            echo "::error::test-command is empty" >&2
+            exit 1
+          fi
+          bash -euo pipefail -c "${TEST_COMMAND}"
