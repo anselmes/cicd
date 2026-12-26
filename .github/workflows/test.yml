@@ -92,5 +92,10 @@ jobs:
         working-directory: ${{ inputs.context }}
         env:
           TEST_COMMAND: ${{ inputs['test-command'] }}
-        # An empty command would pass without testing anything.
-        run: bash -euo pipefail -c "${TEST_COMMAND:?test-command is empty}"
+        # A blank command would pass without testing anything.
+        run: |
+          if [[ ! "${TEST_COMMAND}" =~ [^[:space:]] ]]; then
+            echo "::error::test-command is empty" >&2
+            exit 1
+          fi
+          bash -euo pipefail -c "${TEST_COMMAND}"
